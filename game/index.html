@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lanlan's Bubble Tea Cards</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:linear-gradient(160deg,#fff3d6,#ffd9e8 55%,#cdeffd);color:#432818;min-height:100vh}
+.wrap{max-width:860px;margin:0 auto;padding:20px 16px 40px}
+h1{margin:6px 0 2px;font-size:clamp(28px,6vw,44px)} .sub{opacity:.8;margin:0 0 16px}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.pill{background:#fff;border-radius:999px;padding:8px 14px;font-weight:700;box-shadow:0 2px 8px #0002}
+.customer{background:#fff;border-radius:20px;padding:18px;box-shadow:0 8px 24px #0002;text-align:center}
+.face{font-size:64px;line-height:1}.order{display:flex;gap:10px;justify-content:center;margin:12px 0;flex-wrap:wrap}
+.need{font-size:34px;background:#fff3d6;border:2px dashed #e0a458;border-radius:14px;padding:8px 14px}
+.need.done{background:#d8f5d0;border-style:solid}
+.hand{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin:20px 0}
+.card{width:118px;height:160px;border:3px solid #e0a458;border-radius:16px;background:#fff;cursor:pointer;font-size:52px;transition:.15s;box-shadow:0 6px 14px #0002}
+.card small{display:block;font-size:14px;font-weight:700;margin-top:8px}
+.card:hover{transform:translateY(-6px)} .card.sel{border-color:#e75480;transform:translateY(-12px);background:#ffeef5}
+.card.wild{background:linear-gradient(160deg,#ffe29a,#ffb3d1)}
+.btns{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+button.action{font-size:18px;font-weight:800;border:0;border-radius:999px;padding:13px 26px;cursor:pointer;background:#e75480;color:#fff}
+button.action:disabled{opacity:.4;cursor:default} button.ghost{background:#fff;color:#432818;border:2px solid #e0a458}
+#msg{text-align:center;font-size:19px;font-weight:700;min-height:28px;margin:14px 0}
+.hearts{font-size:22px;letter-spacing:2px}
+dialog{border:0;border-radius:20px;padding:28px;text-align:center;max-width:90vw;box-shadow:0 12px 40px #0004}
+dialog::backdrop{background:#0007}
+.how{background:#ffffffaa;border-radius:16px;padding:12px 18px;margin-top:18px;line-height:1.55}
+</style></head><body><div class="wrap">
+<h1>🐱 Lanlan's Bubble Tea Cards</h1>
+<p class="sub">Lanlan the cat runs the stall. Match each customer's order before their patience runs out!</p>
+<div class="bar">
+<span class="pill">👤 Customer <span id="round">1</span>/15</span>
+<span class="pill">🪙 Coins <span id="coins">0</span> / 170</span>
+<span class="pill">🔥 Combo ×<span id="combo">0</span></span>
+<span class="pill">🂠 Deck <span id="deck">0</span></span>
+</div>
+<div class="customer"><div style="font-weight:800">🐱 Rival Nao Nao's hand</div><div style="font-size:40px;letter-spacing:6px">🂠🂠🂠🂠🂠</div><div>Rival score: <b id="rival">0</b> coins</div></div><div class="customer">
+<div class="face" id="face">🐰</div>
+<div class="hearts" id="hearts"></div>
+<div class="order" id="order"></div>
+<div id="want"></div>
+</div>
+<div id="msg">Pick cards from your hand that match the order, then Serve!</div>
+<div class="hand" id="hand"></div>
+<div class="btns">
+<button class="action" id="serve">🧋 Serve</button>
+<button class="action ghost" id="discard">♻️ Discard selected &amp; redraw (−1 ❤️)</button>
+<button class="action ghost" id="restart">↻ Restart</button>
+</div>
+<div class="how"><b>How to play (10 seconds):</b> Click ingredient cards to select them — the order above lights up as you cover it. <b>Serve</b> when every item is covered. Stuck? Select cards and <b>Discard</b> to redraw, but the customer loses 1 patience ❤️. The 🐾 <b>Lanlan Paw</b> is wild — it counts as any ingredient. Serve 3 in a row without discarding to build a combo for bonus coins. Reach <b>170 coins</b> in 15 customers to win. Fully offline, no downloads.</div>
+</div>
+<dialog id="end"><h2 id="endTitle"></h2><p id="endText"></p><button class="action" onclick="document.getElementById('end').close();start()">Play again</button></dialog>
+<script>
+const ING=[["🧋","Bubble Tea"],["🍵","Matcha"],["🍓","Strawberry"],["🥭","Mango"],["🍋","Lemon"],["🍫","Choco"],["🥛","Milk"],["🍯","Honey"]];
+const FACES=["🐰","🐶","🦊","🐼","🐸","🦉","🐷","🐨","🦁","🐵"];
+let deck=[],discardPile=[],hand=[],selected=new Set(),order=[],patience=5,round=1,coins=0,combo=0,served=0;
+const $=id=>document.getElementById(id);
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function buildDeck(){deck=[];ING.forEach(([e,n])=>{for(let i=0;i<6;i++)deck.push({e,n})});for(let i=0;i<4;i++)deck.push({e:"🐾",n:"Lanlan Paw",wild:true});shuffle(deck);discardPile=[]}
+function draw(){if(!deck.length){deck=shuffle(discardPile);discardPile=[]}return deck.pop()}
+function newCustomer(){
+  const size=round<=5?2:3; order=[];
+  const pool=shuffle([...ING]);
+  for(let i=0;i<size;i++)order.push(pool[i][0]);
+  patience=5; selected.clear();
+  $("face").textContent=FACES[Math.floor(Math.random()*FACES.length)];
+  $("want").textContent="Wants: "+order.map(e=>ING.find(x=>x[0]===e)[1]).join(" + ");
+  render();
+}
+function covered(){
+  const need=[...order]; let wilds=0;
+  selected.forEach(i=>{const c=hand[i]; if(c.wild)wilds++; else {const k=need.indexOf(c.e); if(k>=0)need.splice(k,1)}});
+  return {left:need, ok:need.length<=wilds, exact:need.length<=wilds && selected.size===order.length};
+}
+function render(){
+  $("round").textContent=Math.min(round,15); $("coins").textContent=coins; $("combo").textContent=combo; $("deck").textContent=deck.length;
+  $("hearts").textContent="❤️".repeat(patience)+"🖤".repeat(5-patience);
+  const need=[...order]; const doneIdx=new Set();
+  selected.forEach(i=>{const c=hand[i]; if(!c.wild){const k=need.indexOf(c.e); if(k>=0){doneIdx.add(order.indexOf(c.e)); need.splice(k,1)}}});
+  $("order").innerHTML=order.map((e,i)=>`<span class="need ${doneIdx.has(i)?"done":""}">${e}</span>`).join("");
+  $("hand").innerHTML=hand.map((c,i)=>`<button class="card ${c.wild?"wild":""} ${selected.has(i)?"sel":""}" onclick="toggle(${i})">${c.e}<small>${c.n}</small></button>`).join("");
+  $("serve").disabled=!covered().exact;
+  $("discard").disabled=selected.size===0;
+}
+function toggle(i){selected.has(i)?selected.delete(i):selected.add(i);render()}
+function refill(){while(hand.length<5)hand.push(draw())}
+function next(msg){
+  if(round>=15)return finish();
+  round++; refill(); newCustomer(); if(msg)$("msg").textContent=msg;
+}
+$("serve").onclick=()=>{
+  if(!covered().exact)return;
+  combo++; served++;
+  const gain=5+order.length*2+Math.min(combo-1,5)*2+patience;
+  coins+=gain;
+  [...selected].sort((a,b)=>b-a).forEach(i=>discardPile.push(hand.splice(i,1)[0]));
+  selected.clear();
+  next(`🎉 Served! +${gain} coins${combo>=3?" — combo bonus! 🔥":""}`);
+  render();
+};
+$("discard").onclick=()=>{
+  if(!selected.size)return;
+  combo=0; patience--;
+  [...selected].sort((a,b)=>b-a).forEach(i=>discardPile.push(hand.splice(i,1)[0]));
+  selected.clear(); refill();
+  if(patience<=0){next("😿 Customer left… no coins. Next!");return}
+  $("msg").textContent="Redrawn. Careful — patience is dropping!";
+  render();
+};
+function finish(){
+  const win=coins>=170;
+  $("endTitle").textContent=win?"🏆 Stall of the Day!":"🌙 Closing time";
+  $("endText").textContent=`You served ${served}/15 customers and earned ${coins} coins. `+(win?"Lanlan is proud of you — the third cup is yours. 🧋":"Reach 170 coins to win. Tip: save 🐾 wilds for 3-item orders and protect your combo!");
+  $("end").showModal();
+}
+function start(){buildDeck();hand=[];round=1;coins=0;combo=0;served=0;refill();newCustomer();$("msg").textContent="Pick cards from your hand that match the order, then Serve!"}
+$("restart").onclick=start;
+start();
+</script></body></html>
